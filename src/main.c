@@ -15,6 +15,7 @@
 #define UART0_LCRH REG32(UART0_BASE + 0x02CU)
 #define UART0_CTL REG32(UART0_BASE + 0x030U)
 #define UART0_CC REG32(UART0_BASE + 0xFC8U)
+#define UART_FR_RXFE (1U << 4)
 #define UART_FR_TXFF (1U << 5)
 
 extern uint32_t _estack;
@@ -28,6 +29,9 @@ void Reset_Handler(void);
 void Default_Handler(void);
 static void uart_init(void);
 static void uart_write(const char *text);
+static uint8_t uart_read(void);
+__attribute__((noreturn))
+static void process_commands(void);
 
 __attribute__((section(".isr_vector"), used))
 const uintptr_t vector_table[16] = {
@@ -62,9 +66,7 @@ void Reset_Handler(void)
 
     uart_init();
     uart_write("READY\n");
-
-    for (;;) {
-    }
+    process_commands();
 }
 
 __attribute__((noreturn))
@@ -98,5 +100,44 @@ static void uart_write(const char *text)
         while ((UART0_FR & UART_FR_TXFF) != 0U) {
         }
         UART0_DR = (uint32_t)*text++;
+    }
+}
+
+static uint8_t uart_read(void)
+{
+    while ((UART0_FR & UART_FR_RXFE) != 0U) {
+    }
+    return (uint8_t)(UART0_DR & 0xFFU);
+}
+
+static void process_commands(void)
+{
+    static const char ping[] = "PING";
+    uint32_t length = 0U;
+    uint32_t matches_ping = 1U;
+
+    for (;;) {
+        const uint8_t character = uart_read();
+        if (character == '\r') {
+            continue;
+        }
+        if (character == '\n') {
+            if (length == sizeof(ping) - 1U && matches_ping != 0U) {
+#ifndef NO_REPLY
+                uart_write("PONG\n");
+#endif
+            }
+            length = 0U;
+            matches_ping = 1U;
+            continue;
+        }
+        if (length < sizeof(ping) - 1U) {
+            if (character != (uint8_t)ping[length]) {
+                matches_ping = 0U;
+            }
+            ++length;
+        } else {
+            matches_ping = 0U;
+        }
     }
 }
