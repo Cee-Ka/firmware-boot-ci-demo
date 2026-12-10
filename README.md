@@ -71,3 +71,7 @@ The pipeline deletes the previous workspace before checkout. It builds the ELF, 
 ## Read a failed run
 
 For `MODE=no_reply`, open the `UART Test` console output. The UART log should end with `FAIL Timed out waiting for PONG`. Open the archived `junit.xml` to see one failed `ping_returns_pong` test. `qemu.stderr.log` contains QEMU diagnostics separately.
+
+## Jenkins build evidence
+
+Builds #3, #4, and #5 exercised both firmware modes and recovery after the timeout. See the [console excerpts and archived JUnit reports](evidence/README.md).
